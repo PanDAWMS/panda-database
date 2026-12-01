@@ -1,6 +1,6 @@
 --------------------------------------------------------
 --  File created - Wednesday-October-19-2022   
---  Schema version: 0.1.9
+--  Schema version: 0.1.10
 --  IMPORTANT: Please always update version below 
 --  to match the current DB schema
 --------------------------------------------------------
@@ -636,9 +636,10 @@ CREATE TABLE "ATLAS_PANDA"."GLOBAL_SHARES_AUDIT"
 	"DESTINATION" VARCHAR2(60 BYTE), 
 	"TEMPLATEID" NUMBER(11,0), 
 	"NFILESWAITING" NUMBER(10,0),
-	"NFILESMISSING" NUMBER(10,0)
-   ) 
-  PARTITION BY RANGE ("JEDITASKID") INTERVAL (500000) 
+	"NFILESMISSING" NUMBER(10,0),
+	"LASTFROZENTIME" DATE
+   )
+  PARTITION BY RANGE ("JEDITASKID") INTERVAL (500000)
  (PARTITION "INITIAL_PARTITION"  VALUES LESS THAN (1)) ;
 
    COMMENT ON COLUMN "ATLAS_PANDA"."JEDI_DATASETS"."JEDITASKID" IS 'The task identifier coming from the task table';
@@ -676,6 +677,7 @@ CREATE TABLE "ATLAS_PANDA"."GLOBAL_SHARES_AUDIT"
    COMMENT ON COLUMN "ATLAS_PANDA"."JEDI_DATASETS"."TEMPLATEID" IS 'The DATASETID of the template dataset from which the dataset inherits';
    COMMENT ON COLUMN "ATLAS_PANDA"."JEDI_DATASETS"."NFILESWAITING" IS 'The number of files waiting for real co-jumbo jobs';
    COMMENT ON COLUMN "ATLAS_PANDA"."JEDI_DATASETS"."NFILESMISSING" IS 'The number of missing files for datasets';
+   COMMENT ON COLUMN "ATLAS_PANDA"."JEDI_DATASETS"."LASTFROZENTIME" IS 'Set every time the record is frozen. FROZENTIME keeps when it was frozen first. Both are unset once the record is no longer frozen';
 --------------------------------------------------------
 --  DDL for Table JEDI_DATASET_CONTENTS
 --------------------------------------------------------
