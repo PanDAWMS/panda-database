@@ -1,6 +1,6 @@
 --------------------------------------------------------
 --  File created - Wednesday-October-19-2022   
---  Schema version: 0.1.9
+--  Schema version: 0.1.10
 --  IMPORTANT: Please always update version below 
 --  to match the current DB schema
 --------------------------------------------------------
