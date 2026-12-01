@@ -558,7 +558,8 @@ CREATE TABLE jedi_datasets (
 	destination varchar(60),
 	templateid bigint,
 	nfileswaiting bigint,
-	nfilesmissing bigint
+	nfilesmissing bigint,
+	lastfrozentime timestamp
 ) PARTITION BY RANGE (jeditaskid) ;
 COMMENT ON COLUMN jedi_datasets.attributes IS E'describes how the dataset is split. e,g, the ratio to the number of master files, no-split, repeat, etc';
 COMMENT ON COLUMN jedi_datasets.cloud IS E'The replica in the cloud is used. Set manually or by the task brokerage';
@@ -569,6 +570,7 @@ COMMENT ON COLUMN jedi_datasets.datasetname IS E'The dataset name';
 COMMENT ON COLUMN jedi_datasets.destination IS E'The final destination where the dataset is transferred once the task is finished';
 COMMENT ON COLUMN jedi_datasets.frozentime IS E'Set when the record is frozen';
 COMMENT ON COLUMN jedi_datasets.jeditaskid IS E'The task identifier coming from the task table';
+COMMENT ON COLUMN jedi_datasets.lastfrozentime IS E'Set every time the record is frozen. FROZENTIME keeps when it was frozen first. Both are unset once the record is no longer frozen';
 COMMENT ON COLUMN jedi_datasets.lockedby IS E'The name of process/thread which is taking care of the record';
 COMMENT ON COLUMN jedi_datasets.lockedtime IS E'Set when the record is locked';
 COMMENT ON COLUMN jedi_datasets.masterid IS E'Set the DATASETID of the master dataset if the dataset is used as a secondary dataset of the master. Otherwise, set NULL';
