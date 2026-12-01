@@ -1190,16 +1190,31 @@ GRANT SELECT ON atlas_panda.mv_monit_jobs_current   TO atlas_monit_panda;
 GRANT SELECT ON atlas_panda.mv_monit_jobs_completed TO atlas_monit_panda;
 
 
--- Scheduler job to refresh the MONIT materialized views every 10 minutes
+-- Scheduler jobs to refresh the MONIT materialized views every 10 minutes.
+--
+-- Each MV gets its own job instead of one job refreshing all three via a
+-- single DBMS_MVIEW.REFRESH(list => '...') call. That list form refreshes
+-- its members one after another in the same session, not concurrently, so
+-- the combined job's duration was close to the sum of the three individual
+-- refreshes (~3.5+4.2+3.9 min observed) rather than the slowest one alone -
+-- leaving little to no idle time in the 10-minute cycle. Running them as
+-- three independent, identically-scheduled jobs lets them overlap instead,
+-- so the whole refresh phase takes roughly as long as the slowest single MV.
+
+BEGIN
+  DBMS_SCHEDULER.DROP_JOB(job_name => 'ATLAS_PANDA.MONIT_MV_REFRESH_10MIN', force => TRUE);
+END;
+/
+
 BEGIN
   DBMS_SCHEDULER.CREATE_JOB(
-    job_name        => 'ATLAS_PANDA.MONIT_MV_REFRESH_10MIN',
+    job_name        => 'ATLAS_PANDA.MONIT_MV_REFRESH_SUBMITTED_10MIN',
     job_type        => 'PLSQL_BLOCK',
     job_action      => q'[
       BEGIN
         -- Build new contents elsewhere, then atomically swap (no "empty MV" window):
         DBMS_MVIEW.REFRESH(
-          list             => 'ATLAS_PANDA.MV_MONIT_JOBS_SUBMITTED,ATLAS_PANDA.MV_MONIT_JOBS_CURRENT,ATLAS_PANDA.MV_MONIT_JOBS_COMPLETED',
+          list             => 'ATLAS_PANDA.MV_MONIT_JOBS_SUBMITTED',
           method           => 'C',       -- COMPLETE refresh
           atomic_refresh   => FALSE,     -- required with out_of_place
           out_of_place     => TRUE,      -- keep MV readable during refresh
@@ -1211,12 +1226,62 @@ BEGIN
     repeat_interval => 'FREQ=MINUTELY;INTERVAL=10;BYSECOND=0',
     auto_drop       => FALSE,
     enabled         => TRUE,
-    comments        => 'Out-of-place COMPLETE refresh of MONIT MVs every 10 minutes'
+    comments        => 'Out-of-place COMPLETE refresh of MV_MONIT_JOBS_SUBMITTED every 10 minutes'
   );
 END;
 /
 
--- Start exactly on the next :00/:10/:20…
+BEGIN
+  DBMS_SCHEDULER.CREATE_JOB(
+    job_name        => 'ATLAS_PANDA.MONIT_MV_REFRESH_CURRENT_10MIN',
+    job_type        => 'PLSQL_BLOCK',
+    job_action      => q'[
+      BEGIN
+        -- Build new contents elsewhere, then atomically swap (no "empty MV" window):
+        DBMS_MVIEW.REFRESH(
+          list             => 'ATLAS_PANDA.MV_MONIT_JOBS_CURRENT',
+          method           => 'C',       -- COMPLETE refresh
+          atomic_refresh   => FALSE,     -- required with out_of_place
+          out_of_place     => TRUE,      -- keep MV readable during refresh
+          parallelism      => 0          -- set >0 to allow parallel DML
+        );
+      END;
+    ]',
+    start_date      => SYSTIMESTAMP,
+    repeat_interval => 'FREQ=MINUTELY;INTERVAL=10;BYSECOND=0',
+    auto_drop       => FALSE,
+    enabled         => TRUE,
+    comments        => 'Out-of-place COMPLETE refresh of MV_MONIT_JOBS_CURRENT every 10 minutes'
+  );
+END;
+/
+
+BEGIN
+  DBMS_SCHEDULER.CREATE_JOB(
+    job_name        => 'ATLAS_PANDA.MONIT_MV_REFRESH_COMPLETED_10MIN',
+    job_type        => 'PLSQL_BLOCK',
+    job_action      => q'[
+      BEGIN
+        -- Build new contents elsewhere, then atomically swap (no "empty MV" window):
+        DBMS_MVIEW.REFRESH(
+          list             => 'ATLAS_PANDA.MV_MONIT_JOBS_COMPLETED',
+          method           => 'C',       -- COMPLETE refresh
+          atomic_refresh   => FALSE,     -- required with out_of_place
+          out_of_place     => TRUE,      -- keep MV readable during refresh
+          parallelism      => 0          -- set >0 to allow parallel DML
+        );
+      END;
+    ]',
+    start_date      => SYSTIMESTAMP,
+    repeat_interval => 'FREQ=MINUTELY;INTERVAL=10;BYSECOND=0',
+    auto_drop       => FALSE,
+    enabled         => TRUE,
+    comments        => 'Out-of-place COMPLETE refresh of MV_MONIT_JOBS_COMPLETED every 10 minutes'
+  );
+END;
+/
+
+-- Start all three exactly on the next :00/:10/:20…, so they run concurrently
 DECLARE
   v_start TIMESTAMP WITH TIME ZONE;
 BEGIN
@@ -1225,17 +1290,37 @@ BEGIN
     + NUMTODSINTERVAL(10 - MOD(EXTRACT(MINUTE FROM SYSTIMESTAMP), 10), 'MINUTE');
 
   DBMS_SCHEDULER.SET_ATTRIBUTE(
-    name      => 'ATLAS_PANDA.MONIT_MV_REFRESH_10MIN',
+    name      => 'ATLAS_PANDA.MONIT_MV_REFRESH_SUBMITTED_10MIN',
+    attribute => 'start_date',
+    value     => v_start
+  );
+  DBMS_SCHEDULER.SET_ATTRIBUTE(
+    name      => 'ATLAS_PANDA.MONIT_MV_REFRESH_CURRENT_10MIN',
+    attribute => 'start_date',
+    value     => v_start
+  );
+  DBMS_SCHEDULER.SET_ATTRIBUTE(
+    name      => 'ATLAS_PANDA.MONIT_MV_REFRESH_COMPLETED_10MIN',
     attribute => 'start_date',
     value     => v_start
   );
 END;
 /
 
-# Move it to ADCR NODE4
+-- Move all three to ADCR NODE4
 BEGIN
   DBMS_SCHEDULER.SET_ATTRIBUTE(
-    name      => 'ATLAS_PANDA.MONIT_MV_REFRESH_10MIN',
+    name      => 'ATLAS_PANDA.MONIT_MV_REFRESH_SUBMITTED_10MIN',
+    attribute => 'JOB_CLASS',
+    value     => 'PANDAMON_JOB_CLASS'
+  );
+  DBMS_SCHEDULER.SET_ATTRIBUTE(
+    name      => 'ATLAS_PANDA.MONIT_MV_REFRESH_CURRENT_10MIN',
+    attribute => 'JOB_CLASS',
+    value     => 'PANDAMON_JOB_CLASS'
+  );
+  DBMS_SCHEDULER.SET_ATTRIBUTE(
+    name      => 'ATLAS_PANDA.MONIT_MV_REFRESH_COMPLETED_10MIN',
     attribute => 'JOB_CLASS',
     value     => 'PANDAMON_JOB_CLASS'
   );
