@@ -3004,7 +3004,7 @@ CREATE TABLE worker_node_metrics (
     "timestamp" TIMESTAMP DEFAULT (CURRENT_TIMESTAMP AT TIME ZONE 'UTC'),
     "key" VARCHAR(20),
     "statistics" JSONB,
-    PRIMARY KEY ("site", "host_name", "timestamp")
+    PRIMARY KEY ("site", "host_name", "key", "timestamp")
 ) PARTITION BY RANGE ("timestamp");
 
 COMMENT ON TABLE worker_node_metrics IS 'Metrics related to a worker node';
@@ -3026,7 +3026,7 @@ CREATE TABLE worker_node_metrics_by_queue (
     "timestamp" TIMESTAMP DEFAULT (CURRENT_TIMESTAMP AT TIME ZONE 'UTC'),
     "key" VARCHAR(20),
     "statistics" JSONB,
-    PRIMARY KEY ("site", "panda_queue", "host_name", "timestamp")
+    PRIMARY KEY ("site", "panda_queue", "host_name", "key", "timestamp")
 ) PARTITION BY RANGE ("timestamp");
 
 COMMENT ON TABLE worker_node_metrics_by_queue IS 'Metrics related to a worker node';

@@ -1,0 +1,25 @@
+-- patch to be used to upgrade from version 0.1.10
+
+SET search_path = doma_panda,public;
+
+-- ===============================================
+-- Include "key" in the primary key of worker_node_metrics and
+-- worker_node_metrics_by_queue. Each collection run inserts one "jobs" row
+-- and one "workers" row per (site[, panda_queue], host_name) with the same
+-- timestamp (the column DEFAULT is evaluated once per statement, not once
+-- per row), so without "key" in the primary key those two rows collide as
+-- duplicates even though they are both valid, distinct records.
+-- ===============================================
+
+ALTER TABLE worker_node_metrics DROP CONSTRAINT worker_node_metrics_pkey;
+ALTER TABLE worker_node_metrics ADD PRIMARY KEY (site, host_name, key, timestamp);
+
+ALTER TABLE worker_node_metrics_by_queue DROP CONSTRAINT worker_node_metrics_by_queue_pkey;
+ALTER TABLE worker_node_metrics_by_queue ADD PRIMARY KEY (site, panda_queue, host_name, key, timestamp);
+
+-- =========================
+-- Version bump
+-- =========================
+UPDATE doma_panda.pandadb_version
+SET major = 0, minor = 1, patch = 11
+WHERE component = 'PanDA';
