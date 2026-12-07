@@ -17,6 +17,17 @@ ALTER TABLE worker_node_metrics ADD PRIMARY KEY (site, host_name, key, timestamp
 ALTER TABLE worker_node_metrics_by_queue DROP CONSTRAINT worker_node_metrics_by_queue_pkey;
 ALTER TABLE worker_node_metrics_by_queue ADD PRIMARY KEY (site, panda_queue, host_name, key, timestamp);
 
+SET search_path = doma_pandameta,public;
+
+-- ===============================================
+-- Widen users.dn: 150 chars was too short for some real DNs
+-- (ORA-12899 on Oracle, e.g. a 155-char DN)
+-- ===============================================
+
+ALTER TABLE users ALTER COLUMN dn TYPE varchar(255);
+
+SET search_path = doma_panda,public;
+
 -- =========================
 -- Version bump
 -- =========================

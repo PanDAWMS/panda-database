@@ -153,7 +153,7 @@ ALTER TABLE usercacheusage ALTER COLUMN CREATIONTIME SET NOT NULL;
 CREATE TABLE users (
 	id integer NOT NULL,
 	name varchar(60) NOT NULL,
-	dn varchar(150),
+	dn varchar(255),
 	email varchar(60),
 	url varchar(100),
 	location varchar(60),
