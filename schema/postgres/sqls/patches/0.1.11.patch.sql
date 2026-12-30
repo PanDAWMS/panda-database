@@ -26,6 +26,16 @@ SET search_path = doma_pandameta,public;
 
 ALTER TABLE users ALTER COLUMN dn TYPE varchar(255);
 
+SET search_path = doma_pandabigmon,public;
+
+-- ===============================================
+-- Index all_requests_daily on qtime. Before serving a page BigMon counts the
+-- sender's requests of the last hour in this table. Oracle partitions it by
+-- day on qtime; without the index Postgres reads the whole table each time.
+-- ===============================================
+
+CREATE INDEX IF NOT EXISTS all_requests_daily_qtime_idx ON all_requests_daily (qtime);
+
 SET search_path = doma_panda,public;
 
 -- =========================

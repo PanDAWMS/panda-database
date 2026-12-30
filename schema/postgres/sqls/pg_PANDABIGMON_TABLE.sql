@@ -49,6 +49,7 @@ CREATE TABLE all_requests_daily (
 ) ;
 ALTER TABLE all_requests_daily OWNER TO panda;
 CREATE INDEX all_requests_daily_idx ON all_requests_daily (id);
+CREATE INDEX all_requests_daily_qtime_idx ON all_requests_daily (qtime);
 
 CREATE TABLE authtoken_token (
 	key varchar(40),
